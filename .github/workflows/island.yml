@@ -1,0 +1,46 @@
+name: Build Dynamic Island APK
+
+on:
+  push:
+    paths:
+      - 'island_source.zip'
+      - '.github/workflows/island.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Unpack source
+        run: |
+          mkdir -p proj
+          unzip -q -o island_source.zip -d proj
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Build APK
+        run: |
+          cd proj
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
+          gradle assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk ../DynamicIsland.apk
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: island-v${{ github.run_number }}
+          name: Dynamic Island v${{ github.run_number }}
+          prerelease: false
+          files: DynamicIsland.apk
